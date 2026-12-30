@@ -8,8 +8,9 @@ import {
   Pencil,
   Trash2,
   Layers,
+  Tag,
+  Package,
 } from "lucide-react";
-import { formatWithUnit } from "@/lib/constants";
 import type { RecipeWithIngredients } from "@/types/database";
 
 interface RecipeCardProps {
@@ -20,6 +21,12 @@ interface RecipeCardProps {
 
 export function RecipeCard({ recipe, onEdit, onDelete }: RecipeCardProps) {
   const [expanded, setExpanded] = useState(false);
+
+  const tagCount = recipe.recipe_ingredients.length;
+  const packagingLines = (recipe.packaging_text ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
   return (
     <article className="overflow-hidden rounded-3xl border border-border-warm bg-surface shadow-[0_2px_10px_-4px_rgba(44,30,22,0.08)] transition-shadow hover:shadow-[0_6px_18px_-6px_rgba(44,30,22,0.12)]">
@@ -42,7 +49,7 @@ export function RecipeCard({ recipe, onEdit, onDelete }: RecipeCardProps) {
                 {recipe.base_yield === 1 ? "batch" : "batches"}
               </span>
               <span className="text-cocoa-muted">
-                · {recipe.recipe_ingredients.length} ingredients
+                · {tagCount} shopping {tagCount === 1 ? "tag" : "tags"}
               </span>
             </div>
           </div>
@@ -75,33 +82,57 @@ export function RecipeCard({ recipe, onEdit, onDelete }: RecipeCardProps) {
 
       {/* Expandable Full Details */}
       {expanded && (
-        <div className="border-t border-border-warm/80 bg-cream/45 px-4 py-4 space-y-4">
-          {/* Ingredients List */}
-          <div>
-            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-cocoa-soft">
-              Ingredients (per 1 batch)
-            </h3>
-            <ul className="divide-y divide-border-warm/60 overflow-hidden rounded-2xl border border-border-warm/80 bg-surface">
-              {recipe.recipe_ingredients.map((ri) => (
-                <li
-                  key={ri.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
-                >
-                  <div className="min-w-0">
-                    <span className="font-medium text-cocoa">
-                      {ri.ingredient.name}
-                    </span>
-                    <span className="ml-2 text-[11px] text-cocoa-muted">
-                      {ri.ingredient.category}
-                    </span>
-                  </div>
-                  <span className="shrink-0 rounded-lg bg-surface-muted px-2 py-0.5 text-xs font-bold text-cocoa">
-                    {formatWithUnit(ri.quantity, ri.ingredient.unit)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="space-y-4 border-t border-border-warm/80 bg-cream/45 px-4 py-4">
+          {/* Free-text Recipe Measurements */}
+          {recipe.ingredients_text && (
+            <div>
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-cocoa-soft">
+                Recipe Measurements
+              </h3>
+              <ul className="space-y-1 rounded-2xl border border-border-warm/80 bg-surface p-3.5 text-sm leading-relaxed text-cocoa">
+                {recipe.ingredients_text
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .map((line, index) => (
+                    <li
+                      key={`${recipe.id}-line-${index}`}
+                      className="flex items-start gap-2"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-terracotta/70"
+                      />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Packaging */}
+          {packagingLines.length > 0 && (
+            <div>
+              <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cocoa-soft">
+                <Package className="h-3.5 w-3.5 text-stone-600" />
+                Packaging
+              </h3>
+              <ul className="space-y-1 rounded-2xl border border-border-warm/80 bg-surface p-3.5 text-sm leading-relaxed text-cocoa">
+                {packagingLines.map((line, index) => (
+                  <li
+                    key={`${recipe.id}-pkg-${index}`}
+                    className="flex items-start gap-2"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-stone-400"
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Instructions */}
           {recipe.instructions && (
@@ -114,6 +145,31 @@ export function RecipeCard({ recipe, onEdit, onDelete }: RecipeCardProps) {
               </div>
             </div>
           )}
+
+          {/* Shopping Tags */}
+          <div>
+            <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cocoa-soft">
+              <Tag className="h-3 w-3 text-terracotta" />
+              Shopping List Tags
+            </h3>
+            {tagCount === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border-warm bg-surface/70 px-3.5 py-2.5 text-xs text-cocoa-muted">
+                No shopping tags linked yet. Edit this recipe to tag items for
+                your grocery list.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {recipe.recipe_ingredients.map((ri) => (
+                  <span
+                    key={ri.id}
+                    className="inline-flex items-center gap-1 rounded-full border border-border-warm bg-surface px-2.5 py-1 text-xs font-medium text-cocoa"
+                  >
+                    {ri.ingredient.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-1">

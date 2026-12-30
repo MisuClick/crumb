@@ -8,6 +8,9 @@ import {
   ClipboardList,
   Loader2,
   ArrowUpRight,
+  CalendarPlus,
+  Check,
+  X,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { Toast, type ToastMessage } from "@/components/Toast";
@@ -38,11 +41,23 @@ export function OrdersDashboard() {
   const [activeFilter, setActiveFilter] = useState<FilterTab>("pending");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const showToast = useCallback((text: string, tone: "success" | "error" = "success") => {
     setToast({ id: Date.now(), text, tone });
   }, []);
+
+  const handleSyncCalendar = async () => {
+    const feedUrl = `${window.location.origin}/api/calendar.ics`;
+    setCalendarFeedUrl(feedUrl);
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+      showToast("Calendar feed URL copied");
+    } catch {
+      showToast("Copy the link below to subscribe", "error");
+    }
+  };
 
   const loadData = useCallback(async () => {
     setError(null);
@@ -150,18 +165,57 @@ export function OrdersDashboard() {
         title="Orders"
         subtitle="Track customer bakes & due dates"
         action={
-          <button
-            type="button"
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-terracotta px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-terracotta-dark active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
-            <span>Add</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSyncCalendar()}
+              title="Copy subscribable calendar feed URL"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-warm bg-surface px-3 text-xs font-semibold text-cocoa shadow-2xs transition-colors hover:bg-surface-muted"
+            >
+              <CalendarPlus className="h-4 w-4 text-terracotta" />
+              <span className="hidden sm:inline">Sync Calendar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-terracotta px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-terracotta-dark active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              <span>Add</span>
+            </button>
+          </div>
         }
       />
 
       <main className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
+        {calendarFeedUrl && (
+          <section
+            role="status"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-sage-soft/90 px-4 py-3 text-xs text-cocoa"
+          >
+            <div className="min-w-0 space-y-1">
+              <p className="flex items-center gap-1.5 font-semibold text-sage">
+                <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+                <span className="truncate">
+                  Copied: <code className="font-mono">{calendarFeedUrl}</code>
+                </span>
+              </p>
+              <p className="leading-snug text-cocoa-soft">
+                Paste in <strong>Google Calendar → Add calendar → From URL</strong>{" "}
+                (live auto-sync works after deploying to Vercel).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCalendarFeedUrl(null)}
+              aria-label="Dismiss calendar tip"
+              className="rounded-full p-1 text-cocoa-muted transition-colors hover:bg-surface/70 hover:text-cocoa"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </section>
+        )}
+
         {/* Compact Summary + Shopping Link */}
         <section className="flex items-center justify-between gap-3 rounded-3xl border border-border-warm bg-gradient-to-br from-terracotta-soft/90 via-surface to-surface p-4">
           <div className="min-w-0">

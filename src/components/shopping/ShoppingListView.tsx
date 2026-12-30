@@ -12,12 +12,11 @@ import {
   Wheat,
   Milk,
   Tag,
-  CheckCircle2,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { Toast, type ToastMessage } from "@/components/Toast";
 import { getShoppingList } from "@/lib/data";
-import { formatWithUnit, sortCategories } from "@/lib/constants";
+import { sortCategories } from "@/lib/constants";
 import type { ShoppingListItem } from "@/types/database";
 
 const CHECKED_STORAGE_KEY = "crumb-shopping-list-checked-v1";
@@ -120,27 +119,26 @@ export function ShoppingListView() {
   const stats = useMemo(() => {
     const total = items.length;
     const checked = items.filter((i) => checkedIds[i.ingredient_id]).length;
-    const needToBuy = items.filter((i) => i.to_buy > 0).length;
-    const stocked = total - needToBuy;
+    const remaining = total - checked;
     const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
-    return { total, checked, needToBuy, stocked, pct };
+    return { total, checked, remaining, pct };
   }, [items, checkedIds]);
 
   const handleCopyList = async () => {
-    const lines: string[] = ["Crumb Market List (Pending Orders)", ""];
+    const lines: string[] = ["Crumb Shopping List (Pending Orders)", ""];
     for (const group of grouped) {
-      const toBuyItems = group.items.filter(
-        (i) => i.to_buy > 0 && !checkedIds[i.ingredient_id]
-      );
-      if (toBuyItems.length === 0) continue;
+      const unchecked = group.items.filter((i) => !checkedIds[i.ingredient_id]);
+      if (unchecked.length === 0) continue;
       lines.push(`[${group.category}]`);
-      for (const item of toBuyItems) {
-        lines.push(`- ${item.name}: ${formatWithUnit(item.to_buy, item.unit)}`);
+      for (const item of unchecked) {
+        lines.push(
+          item.used_in ? `- ${item.name} (${item.used_in})` : `- ${item.name}`
+        );
       }
       lines.push("");
     }
     if (lines.length <= 2) {
-      showToast("Everything is checked or in stock!");
+      showToast("Everything is checked off!");
       return;
     }
     try {
@@ -155,7 +153,7 @@ export function ShoppingListView() {
     <>
       <AppHeader
         title="Shopping List"
-        subtitle="Auto-tallied from all pending orders"
+        subtitle="Items needed for pending orders"
         action={
           items.length > 0 ? (
             <button
@@ -174,7 +172,7 @@ export function ShoppingListView() {
         {loading ? (
           <div className="flex flex-col items-center justify-center rounded-3xl border border-border-warm bg-surface py-16 text-cocoa-soft">
             <Loader2 className="h-6 w-6 animate-spin text-terracotta" />
-            <p className="mt-2 text-sm">Calculating ingredients...</p>
+            <p className="mt-2 text-sm">Loading checklist...</p>
           </div>
         ) : error ? (
           <div className="rounded-3xl border border-red-200 bg-red-50 p-5 text-center text-sm text-red-900">
@@ -194,11 +192,11 @@ export function ShoppingListView() {
               <ShoppingBasket className="h-6 w-6" />
             </span>
             <h2 className="mt-3 text-base font-semibold text-cocoa">
-              Your market list is empty
+              Your shopping list is empty
             </h2>
             <p className="mt-1 max-w-xs text-xs text-cocoa-soft">
-              Add a pending order on the Orders tab and every ingredient will be
-              tallied automatically.
+              Add a pending order on the Orders tab and every tagged ingredient
+              will show up here.
             </p>
             <Link
               href="/"
@@ -214,7 +212,7 @@ export function ShoppingListView() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-terracotta">
-                    Market Progress
+                    Market Checklist
                   </p>
                   <p className="mt-0.5 text-lg font-bold text-cocoa">
                     {stats.checked} of {stats.total}{" "}
@@ -223,8 +221,11 @@ export function ShoppingListView() {
                     </span>
                   </p>
                   <p className="mt-0.5 text-xs text-cocoa-soft">
-                    {stats.needToBuy} to buy
-                    {stats.stocked > 0 ? ` · ${stats.stocked} already stocked` : ""}
+                    {stats.remaining === 0
+                      ? "All items checked off!"
+                      : `${stats.remaining} ${
+                          stats.remaining === 1 ? "item" : "items"
+                        } left to pick up`}
                   </p>
                 </div>
 
@@ -262,7 +263,7 @@ export function ShoppingListView() {
                         {category}
                       </h2>
                     </div>
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-cocoa-soft border border-border-warm/80">
+                    <span className="rounded-full border border-border-warm/80 bg-surface px-2 py-0.5 text-[11px] font-semibold text-cocoa-soft">
                       {groupItems.length}
                     </span>
                   </div>
@@ -270,21 +271,26 @@ export function ShoppingListView() {
                   <ul className="divide-y divide-border-warm/60">
                     {groupItems.map((item) => {
                       const isChecked = Boolean(checkedIds[item.ingredient_id]);
-                      const isStocked = item.to_buy <= 0;
+                      const sourceBadges = item.used_in
+                        ? item.used_in
+                            .split(", ")
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                        : [];
 
                       return (
                         <li key={item.ingredient_id}>
                           <button
                             type="button"
                             onClick={() => toggleItem(item.ingredient_id)}
-                            className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-cream/60 active:bg-cream ${
+                            className={`flex w-full items-start gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-cream/60 active:bg-cream ${
                               isChecked ? "bg-surface-muted/35" : ""
                             }`}
                           >
                             {/* Custom Touch Checkbox */}
                             <span
                               aria-hidden="true"
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${
+                              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${
                                 isChecked
                                   ? "border-sage bg-sage text-white"
                                   : "border-cocoa-muted/50 bg-surface"
@@ -295,55 +301,31 @@ export function ShoppingListView() {
                               )}
                             </span>
 
-                            {/* Name & Subtext */}
                             <div className="min-w-0 flex-1">
-                              <p
-                                className={`truncate text-sm font-semibold transition-colors ${
+                              <span
+                                className={`block truncate text-sm font-semibold transition-colors ${
                                   isChecked
-                                    ? "line-through text-cocoa-muted"
+                                    ? "text-cocoa-muted line-through"
                                     : "text-cocoa"
                                 }`}
                               >
                                 {item.name}
-                              </p>
-                              <p className="mt-0.5 text-xs text-cocoa-muted">
-                                Need{" "}
-                                <span className="font-medium text-cocoa-soft">
-                                  {formatWithUnit(item.total_needed, item.unit)}
-                                </span>
-                                {" · "}
-                                Stock{" "}
-                                <span className="font-medium text-cocoa-soft">
-                                  {formatWithUnit(item.stock_on_hand, item.unit)}
-                                </span>
-                              </p>
-                            </div>
+                              </span>
 
-                            {/* Highlighted TO BUY Pill */}
-                            <div className="shrink-0 text-right">
-                              {isStocked ? (
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-sage-soft px-2.5 py-1 text-xs font-semibold text-sage ${
-                                    isChecked ? "opacity-55" : ""
-                                  }`}
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  In stock
-                                </span>
-                              ) : (
-                                <div
-                                  className={`rounded-2xl border px-3 py-1.5 transition-opacity ${
-                                    isChecked
-                                      ? "border-border-warm bg-surface-muted text-cocoa-muted opacity-60 line-through"
-                                      : "border-terracotta/25 bg-terracotta-soft text-terracotta-dark"
-                                  }`}
-                                >
-                                  <span className="block text-[9px] font-bold uppercase tracking-wider leading-none opacity-80">
-                                    Buy
-                                  </span>
-                                  <span className="block text-sm font-extrabold leading-tight">
-                                    {formatWithUnit(item.to_buy, item.unit)}
-                                  </span>
+                              {sourceBadges.length > 0 && (
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  {sourceBadges.map((badge) => (
+                                    <span
+                                      key={badge}
+                                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium transition-opacity ${
+                                        isChecked
+                                          ? "border-border-warm/60 bg-surface-muted/60 text-cocoa-muted opacity-65"
+                                          : "border-border-warm bg-cream text-cocoa-soft"
+                                      }`}
+                                    >
+                                      {badge}
+                                    </span>
+                                  ))}
                                 </div>
                               )}
                             </div>
@@ -357,14 +339,14 @@ export function ShoppingListView() {
             </div>
 
             <p className="pb-2 text-center text-[11px] text-cocoa-muted">
-              Update pantry stock in{" "}
+              Manage shopping tags in{" "}
               <Link
                 href="/recipes?tab=inventory"
                 className="font-semibold text-terracotta underline decoration-terracotta/40 underline-offset-2"
               >
                 Recipes → Inventory
-              </Link>{" "}
-              to lower what you need to buy.
+              </Link>
+              .
             </p>
           </>
         )}

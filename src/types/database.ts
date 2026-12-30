@@ -17,6 +17,8 @@ export interface Recipe {
   base_yield: number;
   cook_time: string | null;
   heat_setting: string | null;
+  ingredients_text: string | null;
+  packaging_text: string | null;
   instructions: string | null;
   created_at: string;
 }
@@ -25,7 +27,7 @@ export interface RecipeIngredient {
   id: string;
   recipe_id: string;
   ingredient_id: string;
-  quantity: number;
+  quantity?: number | null;
   ingredient?: Ingredient;
 }
 
@@ -59,11 +61,8 @@ export interface OrderWithItems extends Order {
 export interface ShoppingListItem {
   ingredient_id: string;
   name: string;
-  unit: string;
   category: string;
-  total_needed: number;
-  stock_on_hand: number;
-  to_buy: number;
+  used_in: string;
 }
 
 export interface CreateOrderInput {
@@ -73,13 +72,9 @@ export interface CreateOrderInput {
   items: { recipe_id: string; quantity: number }[];
 }
 
-export interface RecipeIngredientInput {
-  mode: "existing" | "new";
-  ingredient_id?: string;
-  new_name?: string;
-  new_unit?: string;
-  new_category?: string;
-  quantity: number;
+export interface RecipeRowInput {
+  measure: string;
+  name: string;
 }
 
 export interface SaveRecipeInput {
@@ -89,5 +84,6 @@ export interface SaveRecipeInput {
   cook_time?: string;
   heat_setting?: string;
   instructions?: string;
-  ingredients: RecipeIngredientInput[];
+  rows: RecipeRowInput[];
+  packaging_rows: RecipeRowInput[];
 }

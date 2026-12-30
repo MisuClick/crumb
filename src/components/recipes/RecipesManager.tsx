@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BookOpen, Boxes, Loader2, Plus } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
@@ -10,10 +10,12 @@ import { RecipeFormModal } from "@/components/recipes/RecipeFormModal";
 import { InventoryPanel } from "@/components/recipes/InventoryPanel";
 import {
   createIngredient,
+  deleteIngredient,
   deleteRecipe,
   getIngredients,
   getRecipes,
   saveRecipe,
+  updateIngredient,
   updateIngredientStock,
 } from "@/lib/data";
 import type {
@@ -130,6 +132,42 @@ export function RecipesManager() {
     );
     showToast(`Added "${created.name}"`);
   };
+
+  const handleUpdateIngredient = async (
+    ingredientId: string,
+    input: {
+      name: string;
+      unit: string;
+      category: string;
+      stock_on_hand: number;
+    }
+  ) => {
+    const updated = await updateIngredient(ingredientId, input);
+    await loadData();
+    showToast(`Updated "${updated.name}"`);
+  };
+
+  const handleDeleteIngredient = async (ingredientId: string) => {
+    const target = ingredients.find((i) => i.id === ingredientId);
+    await deleteIngredient(ingredientId);
+    await loadData();
+    showToast(
+      target ? `Deleted "${target.name}"` : "Ingredient deleted"
+    );
+  };
+
+  const usedByRecipeNames = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const recipe of recipes) {
+      for (const ri of recipe.recipe_ingredients) {
+        if (!map[ri.ingredient_id]) map[ri.ingredient_id] = [];
+        if (!map[ri.ingredient_id].includes(recipe.name)) {
+          map[ri.ingredient_id].push(recipe.name);
+        }
+      }
+    }
+    return map;
+  }, [recipes]);
 
   return (
     <>
@@ -248,8 +286,11 @@ export function RecipesManager() {
         ) : (
           <InventoryPanel
             ingredients={ingredients}
+            usedByRecipeNames={usedByRecipeNames}
             onUpdateStock={handleUpdateStock}
             onCreateIngredient={handleCreateIngredient}
+            onUpdateIngredient={handleUpdateIngredient}
+            onDeleteIngredient={handleDeleteIngredient}
           />
         )}
       </main>
