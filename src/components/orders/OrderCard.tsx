@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Flame,
+  Pencil,
   StickyNote,
   Trash2,
   RotateCcw,
@@ -20,6 +21,7 @@ interface OrderCardProps {
   order: OrderWithItems;
   updatingId: string | null;
   onStatusChange: (orderId: string, nextStatus: OrderStatus) => void;
+  onEdit: (order: OrderWithItems) => void;
   onDelete: (orderId: string) => void;
 }
 
@@ -27,6 +29,7 @@ export function OrderCard({
   order,
   updatingId,
   onStatusChange,
+  onEdit,
   onDelete,
 }: OrderCardProps) {
   const statusMeta = ORDER_STATUS_META[order.status];
@@ -86,11 +89,6 @@ export function OrderCard({
                 {item.recipe.name}
               </span>
             </div>
-            {item.recipe.cook_time && (
-              <span className="hidden shrink-0 text-[11px] text-cocoa-muted sm:inline">
-                {item.recipe.cook_time}
-              </span>
-            )}
           </li>
         ))}
       </ul>
@@ -156,6 +154,17 @@ export function OrderCard({
               <ArrowRight className="h-3.5 w-3.5 opacity-80" />
             </button>
           )}
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => onEdit(order)}
+            aria-label={`Edit order for ${order.customer_name}`}
+            title="Edit order"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-cocoa-muted transition-colors hover:bg-surface-muted hover:text-cocoa disabled:opacity-50"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
 
           <button
             type="button"

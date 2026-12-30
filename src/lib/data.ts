@@ -747,6 +747,96 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderWithIte
   return created;
 }
 
+export async function updateOrder(
+  orderId: string,
+  input: CreateOrderInput
+): Promise<OrderWithItems> {
+  const customer_name = input.customer_name.trim();
+  const due_date = input.due_date.trim();
+  const notes = input.notes?.trim() || null;
+
+  if (!customer_name) throw new Error("Customer name is required.");
+  if (!due_date) throw new Error("Due date is required.");
+  if (input.items.length === 0) {
+    throw new Error("Add at least one recipe to this order.");
+  }
+
+  // Merge duplicate recipes within the same order for clean display
+  const merged = new Map<string, number>();
+  for (const item of input.items) {
+    const qty = Number(item.quantity);
+    if (!item.recipe_id) throw new Error("Choose a recipe for each line item.");
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw new Error("Each recipe quantity must be greater than 0.");
+    }
+    merged.set(item.recipe_id, (merged.get(item.recipe_id) ?? 0) + qty);
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    const { error: orderErr } = await supabase
+      .from("orders")
+      .update({
+        customer_name,
+        due_date,
+        notes,
+      })
+      .eq("id", orderId);
+
+    if (orderErr) throw new Error(orderErr.message);
+
+    const { error: delErr } = await supabase
+      .from("order_items")
+      .delete()
+      .eq("order_id", orderId);
+    if (delErr) throw new Error(delErr.message);
+
+    const itemsPayload = Array.from(merged.entries()).map(
+      ([recipe_id, quantity]) => ({
+        order_id: orderId,
+        recipe_id,
+        quantity,
+      })
+    );
+
+    const { error: itemsErr } = await supabase
+      .from("order_items")
+      .insert(itemsPayload);
+    if (itemsErr) throw new Error(itemsErr.message);
+
+    const orders = await getOrders();
+    const updated = orders.find((o) => o.id === orderId);
+    if (!updated) throw new Error("Failed to reload updated order.");
+    return updated;
+  }
+
+  const store = readLocalStore();
+  const idx = store.orders.findIndex((o) => o.id === orderId);
+  if (idx === -1) throw new Error("Order not found.");
+
+  store.orders[idx] = {
+    ...store.orders[idx],
+    customer_name,
+    due_date,
+    notes,
+  };
+  store.order_items = store.order_items.filter((oi) => oi.order_id !== orderId);
+
+  for (const [recipe_id, quantity] of merged.entries()) {
+    store.order_items.push({
+      id: generateId(),
+      order_id: orderId,
+      recipe_id,
+      quantity,
+    });
+  }
+
+  writeLocalStore(store);
+  const orders = await getOrders();
+  const updated = orders.find((o) => o.id === orderId);
+  if (!updated) throw new Error("Failed to reload updated order.");
+  return updated;
+}
+
 export async function updateOrderStatus(
   orderId: string,
   status: OrderStatus

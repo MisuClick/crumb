@@ -4,7 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
 import { Modal } from "@/components/Modal";
 import { getRelativeISO } from "@/lib/constants";
-import type { CreateOrderInput, RecipeWithIngredients } from "@/types/database";
+import type {
+  CreateOrderInput,
+  OrderWithItems,
+  RecipeWithIngredients,
+} from "@/types/database";
 
 interface OrderRow {
   rowId: string;
@@ -17,13 +21,14 @@ interface AddOrderModalProps {
   onClose: () => void;
   recipes: RecipeWithIngredients[];
   onSubmit: (input: CreateOrderInput) => Promise<void>;
+  initialOrder?: OrderWithItems | null;
 }
 
-function makeRow(recipeId: string): OrderRow {
+function makeRow(recipeId: string, quantity = 1): OrderRow {
   return {
     rowId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     recipe_id: recipeId,
-    quantity: 1,
+    quantity,
   };
 }
 
@@ -32,6 +37,7 @@ export function AddOrderModal({
   onClose,
   recipes,
   onSubmit,
+  initialOrder,
 }: AddOrderModalProps) {
   const [customerName, setCustomerName] = useState("");
   const [dueDate, setDueDate] = useState(getRelativeISO(1));
@@ -40,14 +46,32 @@ export function AddOrderModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const isEditing = Boolean(initialOrder);
+
   useEffect(() => {
     if (!open) return;
-    setCustomerName("");
-    setDueDate(getRelativeISO(1));
-    setNotes("");
     setError(null);
-    setRows(recipes.length > 0 ? [makeRow(recipes[0].id)] : []);
-  }, [open, recipes]);
+
+    if (initialOrder) {
+      setCustomerName(initialOrder.customer_name);
+      setDueDate(initialOrder.due_date);
+      setNotes(initialOrder.notes ?? "");
+      setRows(
+        initialOrder.order_items.length > 0
+          ? initialOrder.order_items.map((item) =>
+              makeRow(item.recipe_id, item.quantity)
+            )
+          : recipes.length > 0
+          ? [makeRow(recipes[0].id)]
+          : []
+      );
+    } else {
+      setCustomerName("");
+      setDueDate(getRelativeISO(1));
+      setNotes("");
+      setRows(recipes.length > 0 ? [makeRow(recipes[0].id)] : []);
+    }
+  }, [open, recipes, initialOrder]);
 
   const addRow = () => {
     const unused = recipes.find(
@@ -116,8 +140,12 @@ export function AddOrderModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="New Bake Order"
-      description="Stack multiple recipes with batch multipliers. Ingredients automatically update the shopping list."
+      title={isEditing ? "Edit Bake Order" : "New Bake Order"}
+      description={
+        isEditing
+          ? "Update the customer, due date, notes, or baked items."
+          : "Stack multiple recipes with batch multipliers. Ingredients automatically update the shopping list."
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -299,7 +327,11 @@ export function AddOrderModal({
               disabled={submitting || recipes.length === 0}
               className="rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-terracotta-dark active:scale-[0.98] disabled:opacity-60"
             >
-              {submitting ? "Saving..." : "Save Order"}
+              {submitting
+                ? "Saving..."
+                : isEditing
+                ? "Save Changes"
+                : "Save Order"}
             </button>
           </div>
         </div>
